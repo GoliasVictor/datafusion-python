@@ -110,6 +110,7 @@ from .user_defined import (
     udtf,
     udwf,
 )
+from .variable import VarProvider, VarType
 
 __version__ = importlib_metadata.version(__name__)
 
@@ -143,6 +144,8 @@ __all__ = [
     "TableFunction",
     "TableProviderFactory",
     "TableProviderFactoryExportable",
+    "VarProvider",
+    "VarType",
     "WindowFrame",
     "WindowUDF",
     "catalog",

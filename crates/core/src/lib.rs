@@ -57,6 +57,7 @@ mod udaf;
 mod udf;
 pub mod udtf;
 mod udwf;
+mod var_provider;
 
 // Re-export helpers previously consumed by downstream Rust crates.
 // Modules stay private to keep the public Rust API surface small.
@@ -81,6 +82,7 @@ fn _internal(py: Python, m: Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<context::PySessionConfig>()?;
     m.add_class::<context::PySessionContext>()?;
     m.add_class::<context::PySQLOptions>()?;
+    m.add_class::<var_provider::PyVarType>()?;
     m.add_class::<dataframe::PyDataFrame>()?;
     m.add_class::<dataframe::PyInsertOp>()?;
     m.add_class::<dataframe::PyDataFrameWriteOptions>()?;

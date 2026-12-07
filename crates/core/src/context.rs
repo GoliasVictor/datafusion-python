@@ -99,6 +99,7 @@ use crate::udaf::PyAggregateUDF;
 use crate::udf::PyScalarUDF;
 use crate::udtf::PyTableFunction;
 use crate::udwf::PyWindowUDF;
+use crate::var_provider::{PyVarType, PythonVarProvider};
 
 /// Configuration options for a SessionContext
 #[pyclass(
@@ -1077,6 +1078,19 @@ impl PySessionContext {
         self.ctx.register_table(name, table)?;
 
         Ok(())
+    }
+
+    pub fn register_variable(&self, var_type: PyVarType, provider: Py<PyAny>) {
+        // Release the session lock before dropping a Python provider: its finalizer
+        // may call back into this context.
+        let previous = {
+            let state = self.ctx.state_ref();
+            let mut guard = state.write();
+            guard
+                .execution_props_mut()
+                .add_var_provider(var_type.into(), Arc::new(PythonVarProvider { provider }))
+        };
+        drop(previous);
     }
 
     pub fn register_udf(&self, udf: PyScalarUDF) -> PyResult<()> {

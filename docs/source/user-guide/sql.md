@@ -129,3 +129,54 @@ def param_attacks(ctx: SessionContext, threshold: int) -> None:
     ).show(num=5)
 param_attacks(ctx, 75)
 ```
+
+
+(sql_variable_providers)=
+
+## SQL variable providers
+
+Register a ``VarProvider`` with ``SessionContext.register_variable`` to resolve
+``@name`` (``VarType.USER_DEFINED``) or ``@@name`` (``VarType.SYSTEM``).
+Each category has one provider; another registration replaces it.
+
+```python
+import pyarrow as pa
+from datafusion import SessionContext, VarProvider, VarType
+
+class Variables(VarProvider):
+    def get_type(self, name):
+        return pa.int64() if name == ["@number"] else None
+
+    def get_value(self, name):
+        return 41
+
+ctx = SessionContext()
+ctx.register_variable(VarType.USER_DEFINED, Variables())
+assert ctx.sql("SELECT @number + 1 AS answer").to_pydict() == {"answer": [42]}
+```
+
+The provider receives the name components, including the leading ``@`` or
+``@@``. Its types must remain stable while queries using it exist. Values
+may be Python objects convertible to Arrow scalars or explicit scalars.
+The converted type must equal the declared type, without implicit casts;
+use ``pa.scalar(None, type=pa.int64())`` for a typed null.
+
+The binding checks the current type again when obtaining a value. It cannot
+compare against the original logical-plan type through the upstream provider
+interface, so changing declared types while a query exists is unsupported.
+
+A missing type returns ``None``. Exceptions or invalid returns from
+``get_type`` during planning are logged and treated as missing type information,
+following the catalog-provider convention: the upstream trait has no error
+return. Failures during value resolution become query errors instead.
+
+Values become literals during physical planning, rather than being resolved
+per row. Existing DataFrames can retain the previous provider after replacement.
+A physical plan already built contains its resolved values. Providers should
+keep callbacks short, support concurrent queries, and avoid retaining their
+own session to prevent reference cycles. Do not run synchronous SQL queries
+or collect DataFrames inside these callbacks: nested waits on the Tokio runtime
+are unsupported. There is no variable deregistration API.
+
+For explicitly supplied query parameters, use ``param_values`` with ``$name``;
+these pass type and value together without provider callbacks.

@@ -77,6 +77,7 @@ from datafusion.options import (
     _convert_table_partition_cols,
 )
 from datafusion.record_batch import RecordBatchStream
+from datafusion.variable import VarProvider, VarType
 
 from ._internal import RuntimeEnvBuilder as RuntimeEnvBuilderInternal
 from ._internal import SessionConfig as SessionConfigInternal
@@ -1472,6 +1473,31 @@ class SessionContext:
             dataset: PyArrow dataset.
         """
         self.ctx.register_dataset(name, dataset)
+
+    def register_variable(self, var_type: VarType, provider: VarProvider) -> None:
+        """Register a provider, replacing the provider of the same category.
+
+        See :ref:`sql_variable_providers` for planning and lifetime behavior.
+
+        Examples:
+            >>> from datafusion import VarProvider, VarType
+            >>> class Variables(VarProvider):
+            ...     def get_type(self, name):
+            ...         return pa.int64() if name == ["@number"] else None
+            ...     def get_value(self, name):
+            ...         return 41
+            >>> ctx = dfn.SessionContext()
+            >>> ctx.register_variable(VarType.USER_DEFINED, Variables())
+            >>> ctx.sql("SELECT @number + 1 AS answer").to_pydict()
+            {'answer': [42]}
+        """
+        if not isinstance(var_type, VarType):
+            msg = "var_type must be a VarType"
+            raise TypeError(msg)
+        if not isinstance(provider, VarProvider):
+            msg = "provider must implement VarProvider"
+            raise TypeError(msg)
+        self.ctx.register_variable(var_type.value, provider)
 
     def register_udf(self, udf: ScalarUDF) -> None:
         """Register a user-defined function (UDF) with the context."""
